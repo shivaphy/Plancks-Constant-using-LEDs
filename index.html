@@ -1,0 +1,347 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Determination of Planck’s Constant using LEDs</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --lab-blue: #0056b3;
+            --lab-bg: #f4f7f6;
+            --panel-white: #ffffff;
+            --text-dark: #2c3e50;
+            --border-color: #dcdde1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--lab-bg);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            background: var(--panel-white);
+            padding: 15px;
+            border-bottom: 5px solid var(--lab-blue);
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .faculty-credit {
+            color: #7f8c8d;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+        }
+
+        .sidebar, .main-content {
+            background: var(--panel-white);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .circuit-img {
+            width: 100%;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .digital-meter {
+            background: #121212;
+            color: #00ff41;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.3em;
+            margin: 15px 0;
+            border: 2px solid #333;
+        }
+
+        .led-glow {
+            width: 70px;
+            height: 70px;
+            border-radius: 50% 50% 20% 20%;
+            margin: 0 auto 15px;
+            background: #bbb;
+            border: 2px solid #999;
+            transition: 0.3s;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+        th, td { border: 1px solid var(--border-color); padding: 10px; text-align: center; }
+        th { background-color: #f8f9fa; color: var(--lab-blue); }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        .btn-add { background: var(--lab-blue); color: white; }
+        .btn-calc { background: #27ae60; color: white; }
+        .btn-reset { background: #e74c3c; color: white; }
+
+        .calc-display {
+            background: #fff3cd;
+            padding: 20px;
+            border-left: 5px solid #ffc107;
+            margin: 20px 0;
+            font-family: 'Times New Roman', serif;
+            line-height: 1.6;
+        }
+
+        .theory-section { margin-top: 25px; line-height: 1.6; text-align: justify; }
+        .theory-section h3 { color: var(--lab-blue); border-bottom: 2px solid #eee; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Determination of Planck’s Constant using LEDs</h1>
+    <div class="faculty-credit">
+        Dr. Shivkumar Math, Professor, HOD-Physics<br>
+        Jain College of Engineering, Belagavi
+    </div>
+</header>
+
+<div class="container">
+    <div class="sidebar">
+        <img src="plancks circuit diagram.jpg" 
+             class="circuit-img" alt="Circuit Diagram" onerror="this.src='https://via.placeholder.com/350x200?text=Circuit+Diagram'">
+        
+        <label>Select LED Component:</label>
+        <select id="ledSelect" onchange="resetSlider()" style="width:100%; padding:10px; margin-bottom:15px;">
+            <option value="630" data-knee="1.82">Red LED (630 nm)</option>
+            <option value="570" data-knee="2.02">Yellow LED (570 nm)</option>
+            <option value="532" data-knee="2.24">Green LED (532 nm)</option>
+            <option value="460" data-knee="2.62">Blue LED (460 nm)</option>
+        </select>
+
+        <label>DC Voltage Adjust: <span id="vVal">0.00</span> V</label>
+        <input type="range" id="vSlider" min="0" max="3.5" step="0.01" value="0" oninput="updateLab()" style="width:100%">
+
+        <div class="led-glow" id="ledBulb"></div>
+
+        <div class="digital-meter">
+            <div>V: <span id="vMeter">0.00</span></div>
+            <div>mA: <span id="iMeter">0.00</span></div>
+        </div>
+
+        <button class="btn btn-add" onclick="addEntry()">Add Reading</button>
+        <button class="btn btn-calc" onclick="showCalculations()">Show Detailed Calculation</button>
+        <button class="btn btn-reset" onclick="resetLab()">Reset Experiment</button>
+        <button class="btn" style="background:#95a5a6; color:white" onclick="exportData()">Export Excel</button>
+    </div>
+
+    <div class="main-content">
+        <h3>Interactive Characteristic Graph (V vs 1/λ)</h3>
+        <canvas id="planckGraph" height="120"></canvas>
+        <p style="font-size: 0.85em; color: #666; font-style: italic;">
+            *Significance: The slope of this line equals (h*c)/e. Plotted points show the linear relationship between energy and frequency.
+        </p>
+
+        <div id="calcSteps" class="calc-display" style="display:none;"></div>
+
+        <h3>Observation Table</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>LED Color</th>
+                    <th>Wavelength λ (nm)</th>
+                    <th>1/λ (x10⁶ m⁻¹)</th>
+                    <th>Knee Voltage V (Volts)</th>
+                    <th>h = (e/c) * λ * V (J·s)</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+
+        <div class="theory-section">
+            <h3>Theory</h3>
+            <p>Planck's constant (h) is a fundamental physical constant introduced by Max Planck. In a Light Emitting Diode (LED), light is emitted when the potential barrier is reduced by forward biasing. When an electron crosses the junction, it falls from the conduction band to the valence band, emitting a photon of energy E = h * f = (h * c) / λ.</p>
+            <p>Simultaneously, the work done by the electron to cross the junction is E = e * V, where V is the knee voltage. Equating these: e * V = (h * c) / λ. Rearranging for h: <strong>h = (e/c) * λ * V</strong>.</p>
+            
+            <h3>Procedure</h3>
+            <ol>
+                <li>Establish the circuit as shown in the diagram.</li>
+                <li>Choose an LED from the dropdown menu (Red, Yellow, Green, or Blue).</li>
+                <li>Slowly rotate the voltage control knob (slider) from 0V upwards.</li>
+                <li>Identify the <strong>Knee Voltage</strong>—the specific voltage where the LED just starts to glow and the Milli-ammeter shows a non-zero reading.</li>
+                <li>Record this voltage and repeat for all four LEDs.</li>
+                <li>Plot a graph of V (y-axis) against 1/λ (x-axis) and calculate the slope to find the average Planck's constant.</li>
+            </ol>
+        </div>
+
+        <div class="theory-section" style="background: #fdfdfd; padding: 15px; border: 1px solid #ddd;">
+            <h3>Self-Assessment</h3>
+            <p>1. What does the 'knee voltage' represent in this experiment?<br><em>Answer: The energy required for electrons to overcome the junction barrier.</em></p>
+            <p>2. Why do we use different colors of LEDs?<br><em>Answer: To obtain different wavelengths, allowing us to see how energy varies with frequency.</em></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const E_VAL = 1.6e-19;
+    const C_VAL = 3e8;
+    const H_STD = 6.626e-34;
+    let dataLog = [];
+    let chart;
+
+    function updateLab() {
+        const v = parseFloat(document.getElementById('vSlider').value);
+        const sel = document.getElementById('ledSelect');
+        const knee = parseFloat(sel.options[sel.selectedIndex].dataset.knee);
+        const nm = sel.value;
+
+        document.getElementById('vVal').innerText = v.toFixed(2);
+        document.getElementById('vMeter').innerText = v.toFixed(2);
+        
+        const bulb = document.getElementById('ledBulb');
+        if (v >= knee) {
+            const i = (v - knee) * 12.5; 
+            document.getElementById('iMeter').innerText = i.toFixed(2);
+            let colors = { "630": "red", "570": "yellow", "532": "#32cd32", "460": "blue" };
+            bulb.style.background = colors[nm];
+            bulb.style.boxShadow = `0 0 20px ${colors[nm]}`;
+        } else {
+            document.getElementById('iMeter').innerText = "0.00";
+            bulb.style.background = "#bbb";
+            bulb.style.boxShadow = "none";
+        }
+    }
+
+    function addEntry() {
+        const sel = document.getElementById('ledSelect');
+        const v = parseFloat(document.getElementById('vSlider').value);
+        const knee = parseFloat(sel.options[sel.selectedIndex].dataset.knee);
+
+        if (v < knee) {
+            alert("LED is not glowing. Adjust slider to the Knee Voltage.");
+            return;
+        }
+
+        const lambda = parseFloat(sel.value) * 1e-9;
+        const calcH = (E_VAL / C_VAL) * lambda * v;
+        const colorName = sel.options[sel.selectedIndex].text.split(' ')[0];
+
+        if (dataLog.find(d => d.color === colorName)) {
+            alert("Entry for " + colorName + " already exists.");
+            return;
+        }
+
+        dataLog.push({
+            color: colorName,
+            l: parseFloat(sel.value),
+            invL: (1 / (parseFloat(sel.value) * 1e-9) / 1e6).toFixed(3),
+            v: v,
+            h: calcH.toExponential(3)
+        });
+
+        renderTable();
+        updateChart();
+    }
+
+    function renderTable() {
+        const body = document.getElementById('tableBody');
+        body.innerHTML = dataLog.map(d => `
+            <tr>
+                <td>${d.color}</td>
+                <td>${d.l}</td>
+                <td>${d.invL}</td>
+                <td>${d.v}</td>
+                <td>${d.h}</td>
+            </tr>
+        `).join('');
+    }
+
+    function showCalculations() {
+        if (dataLog.length === 0) return alert("Take readings first.");
+        const div = document.getElementById('calcSteps');
+        div.style.display = "block";
+        
+        let totalH = 0;
+        dataLog.forEach(d => totalH += parseFloat(d.h));
+        const avgH = totalH / dataLog.length;
+
+        div.innerHTML = `
+            <h3>Detailed Mathematical Calculation:</h3>
+            Using Constants: e = 1.6 x 10⁻¹⁹ C, c = 3 x 10⁸ m/s <br>
+            Formula: h = (e/c) * λ * V <br><br>
+            ${dataLog.map(d => `For ${d.color}: h = (1.6x10⁻¹⁹ / 3x10⁸) * (${d.l}x10⁻⁹) * ${d.v} = ${d.h} J·s`).join('<br>')}
+            <br><hr>
+            <strong>Average Calculated h:</strong> ${avgH.toExponential(4)} J·s <br>
+            <strong>Standard Value:</strong> 6.626 x 10⁻³⁴ J·s <br>
+            <strong>Error:</strong> ${Math.abs((avgH - H_STD)/H_STD * 100).toFixed(2)}%
+        `;
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('planckGraph').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'V vs 1/λ Points',
+                    data: [],
+                    borderColor: '#0056b3',
+                    showLine: true,
+                    backgroundColor: ['red', 'yellow', 'green', 'blue'],
+                    pointRadius: 8
+                }]
+            },
+            options: {
+                scales: {
+                    x: { title: { display: true, text: '1/λ (x10⁶ m⁻¹)' } },
+                    y: { title: { display: true, text: 'Voltage (V)' } }
+                }
+            }
+        });
+    }
+
+    function updateChart() {
+        chart.data.datasets[0].data = dataLog.map(d => ({ x: d.invL, y: d.v }));
+        chart.update();
+    }
+
+    function resetSlider() { document.getElementById('vSlider').value = 0; updateLab(); }
+
+    function resetLab() {
+        dataLog = [];
+        renderTable();
+        resetSlider();
+        document.getElementById('calcSteps').style.display = "none";
+        chart.data.datasets[0].data = [];
+        chart.update();
+    }
+
+    function exportData() {
+        const ws = XLSX.utils.json_to_sheet(dataLog);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "ExperimentalData");
+        XLSX.writeFile(wb, "Planck_Experiment_Data.xlsx");
+    }
+
+    window.onload = () => { initChart(); updateLab(); };
+</script>
+
+</body>
+</html>
